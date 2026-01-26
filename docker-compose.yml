@@ -1,27 +1,35 @@
+
+# =============================================
+# Video Streaming Platform - Docker Services
+# =============================================
 version: "3.8"
 
 services:
+  # MinIO Object Storage (S3-compatible)
   minio:
     image: minio/minio
     container_name: minio
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "9000:9000"   # API port
+      - "9001:9001"   # Console port
     env_file:
       - .env
     command: server /data --console-address ":9001"
     volumes:
       - minio-data:/data
 
+  # PostgreSQL Database
   postgres:
     image: postgres:15
     container_name: postgres
     ports:
       - "5432:5432"
+    env_file:
+      - .env
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: video_db
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
     volumes:
       - pg-data:/var/lib/postgresql/data
 
