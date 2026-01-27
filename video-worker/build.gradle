@@ -1,0 +1,21 @@
+plugins {
+    id 'org.springframework.boot'
+}
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter'
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    implementation 'org.springframework.kafka:spring-kafka'
+
+    implementation platform('software.amazon.awssdk:bom:2.25.61')
+    implementation 'software.amazon.awssdk:s3'
+
+    // MinIO client
+    implementation 'io.minio:minio:8.5.7'
+
+    // FFmpeg wrapper for video processing
+    implementation 'net.bramp.ffmpeg:ffmpeg:0.8.0'
+
+    runtimeOnly 'org.postgresql:postgresql'
+}

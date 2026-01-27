@@ -1,4 +1,4 @@
-package org.example.videostreamingplatform.model;
+package org.example.videostreamingplatform.worker.entity;
 
 import jakarta.persistence.*;
 import lombok.Getter;
