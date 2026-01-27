@@ -1,1 +1,4 @@
 rootProject.name = 'video-streaming-platform'
+
+include 'video-api'
+include 'video-worker'
