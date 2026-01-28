@@ -59,15 +59,34 @@ public class VideoProcessingService {
             Path hlsDir = workDir.resolve("hls");
             Files.createDirectories(hlsDir);
 
+            // Create resolution directories
+            Files.createDirectories(hlsDir.resolve("360p"));
+            Files.createDirectories(hlsDir.resolve("480p"));
+            Files.createDirectories(hlsDir.resolve("720p"));
+            Files.createDirectories(hlsDir.resolve("1080p"));
+
             ProcessBuilder pb = new ProcessBuilder(
-                    ffmpegPath, "-i", inputFile.toString(),
-                    "-codec:", "copy",
-                    "-start_number", "0",
-                    "-hls_time", "6",
-                    "-hls_list_size", "0",
+                    ffmpegPath,
+                    "-i", inputFile.toString(),
+                    "-filter_complex",
+                    "[0:v]split=4[v1][v2][v3][v4];" +
+                            "[v1]scale=640:360[v1out];" +
+                            "[v2]scale=854:480[v2out];" +
+                            "[v3]scale=1280:720[v3out];" +
+                            "[v4]scale=1920:1080[v4out]",
+                    "-map", "[v1out]", "-map", "0:a?", "-b:v:0", "800k",
+                    "-map", "[v2out]", "-map", "0:a?", "-b:v:1", "1400k",
+                    "-map", "[v3out]", "-map", "0:a?", "-b:v:2", "2800k",
+                    "-map", "[v4out]", "-map", "0:a?", "-b:v:3", "5000k",
                     "-f", "hls",
-                    hlsDir.resolve("index.m3u8").toString()
+                    "-hls_time", "6",
+                    "-hls_playlist_type", "vod",
+                    "-hls_segment_filename", hlsDir + "/%v/segment_%03d.ts",
+                    "-master_pl_name", "master.m3u8",
+                    "-var_stream_map", "v:0,name:360p v:1,name:480p v:2,name:720p v:3,name:1080p",
+                    hlsDir + "/%v/index.m3u8"
             );
+
             pb.redirectErrorStream(true);
             pb.inheritIO();
 
@@ -81,23 +100,24 @@ public class VideoProcessingService {
             log.info("FFmpeg completed successfully");
 
             // Upload processed files to MinIO
-            try (var files = Files.list(hlsDir)) {
-                files.forEach(file -> {
-                    try (InputStream is = Files.newInputStream(file)) {
-                        String objectName = "videos/" + videoId + "/" + file.getFileName();
-                        log.info("Uploading {} to bucket {}", objectName, processedBucket);
-                        minioClient.putObject(
-                                PutObjectArgs.builder()
-                                        .bucket(processedBucket)
-                                        .object(objectName)
-                                        .stream(is, Files.size(file), -1)
-                                        .build()
-                        );
-                    } catch (Exception e) {
-                        log.error("Failed to upload file: {}", file, e);
-                        throw new RuntimeException(e);
-                    }
-                });
+            try (var hlsFiles = Files.walk(hlsDir)) {
+                hlsFiles.filter(Files::isRegularFile)
+                        .forEach(file -> {
+                            String objectName = "videos/" + videoId + "/" + hlsDir.relativize(file);
+                            try (InputStream is = Files.newInputStream(file)) {
+                                log.info("Uploading {} to bucket {}", objectName, processedBucket);
+                                minioClient.putObject(
+                                        PutObjectArgs.builder()
+                                                .bucket(processedBucket)
+                                                .object(objectName)
+                                                .stream(is, Files.size(file), -1)
+                                                .build()
+                                );
+                            } catch (Exception e) {
+                                log.error("Failed to upload file: {}", file, e);
+                                throw new RuntimeException(e);
+                            }
+                        });
             }
 
             video.setStatus(VideoStatus.READY);
@@ -111,9 +131,8 @@ public class VideoProcessingService {
             throw e;
         } finally {
             // Cleanup temp files
-            try {
-                Files.walk(workDir)
-                        .sorted((a, b) -> -a.compareTo(b))
+            try (var walkStream = Files.walk(workDir)) {
+                walkStream.sorted((a, b) -> -a.compareTo(b))
                         .forEach(path -> {
                             try {
                                 Files.deleteIfExists(path);
