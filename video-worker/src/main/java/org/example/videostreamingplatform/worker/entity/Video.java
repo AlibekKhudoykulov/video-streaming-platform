@@ -24,4 +24,6 @@ public class Video {
     private VideoStatus status;
 
     private Instant createdAt;
+
+    private Long durationSeconds;
 }
