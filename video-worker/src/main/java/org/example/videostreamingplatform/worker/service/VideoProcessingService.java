@@ -55,6 +55,12 @@ public class VideoProcessingService {
             }
             log.info("Downloaded video to: {}", inputFile);
 
+            // Extract duration using FFprobe
+            Long durationSeconds = extractDuration(inputFile);
+            log.info("Video duration: {} seconds", durationSeconds);
+            video.setDurationSeconds(durationSeconds);
+            videoRepository.save(video);
+
             // FFmpeg HLS transcoding
             Path hlsDir = workDir.resolve("hls");
             Files.createDirectories(hlsDir);
@@ -140,6 +146,31 @@ public class VideoProcessingService {
                         });
             } catch (Exception ignored) {}
         }
+    }
+
+    private Long extractDuration(Path inputFile) {
+        try {
+            ProcessBuilder pb = new ProcessBuilder(
+                    "ffprobe",
+                    "-v", "error",
+                    "-show_entries", "format=duration",
+                    "-of", "default=noprint_wrappers=1:nokey=1",
+                    inputFile.toString()
+            );
+            pb.redirectErrorStream(true);
+
+            Process process = pb.start();
+            String output = new String(process.getInputStream().readAllBytes()).trim();
+            int exitCode = process.waitFor();
+
+            if (exitCode == 0 && !output.isEmpty()) {
+                double duration = Double.parseDouble(output);
+                return Math.round(duration);
+            }
+        } catch (Exception e) {
+            log.warn("Failed to extract duration: {}", e.getMessage());
+        }
+        return 0L;
     }
 }
 
