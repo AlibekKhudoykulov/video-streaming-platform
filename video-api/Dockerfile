@@ -17,6 +17,6 @@ RUN gradle :video-api:bootJar -x test --no-daemon
 # Run stage
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
-COPY --from=build /app/video-api/build/libs/*-SNAPSHOT.jar app.jar
+COPY --from=build /app/video-api/build/libs/app.jar app.jar
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]

@@ -24,6 +24,6 @@ RUN apt-get update && \
     rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY --from=build /app/video-worker/build/libs/*-SNAPSHOT.jar app.jar
+COPY --from=build /app/video-worker/build/libs/app.jar app.jar
 EXPOSE 8081
 ENTRYPOINT ["java", "-jar", "app.jar"]
