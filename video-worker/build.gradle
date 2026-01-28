@@ -19,3 +19,7 @@ dependencies {
 
     runtimeOnly 'org.postgresql:postgresql'
 }
+
+bootJar {
+    archiveFileName = 'app.jar'
+}
